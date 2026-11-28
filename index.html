@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>طقس العرب | توقعات الطقس الذكية</title>
+    <!-- تحميل خط تجوال العربي العصري -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- تحميل مكتبة أيقونات Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col selection:bg-blue-500 selection:text-white">
+
+    <!-- شريط التنقل العلوي -->
+    <header class="sticky top-0 z-40 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-4">
+            <!-- الشعار -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-sky-400 flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
+                    <i data-lucide="cloud-sun" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-l from-blue-600 to-sky-500 dark:from-blue-400 dark:to-sky-300 bg-clip-text text-transparent">
+                        طقسـي
+                    </h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">توقعات دقيقة ومباشرة</p>
+                </div>
+            </div>
+
+            <!-- شريط البحث الذكي -->
+            <div class="relative flex-1 max-w-md">
+                <div class="relative flex items-center">
+                    <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute right-3.5 pointer-events-none"></i>
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        placeholder="ابحث عن مدينة أو دولة (مثال: غزة، الرياض، القاهرة)..." 
+                        autocomplete="off"
+                        class="w-full pl-10 pr-11 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:border-blue-500 dark:focus:border-blue-400 focus:bg-white dark:focus:bg-slate-900 text-sm sm:text-base outline-none transition-all duration-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    >
+                    <button 
+                        id="clearSearchBtn" 
+                        class="hidden absolute left-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-full"
+                        title="مسح البحث"
+                    >
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- قائمة نتائج البحث المنسدلة -->
+                <div id="searchResults" class="hidden absolute top-full mt-2 w-full bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden z-50 max-h-72 overflow-y-auto">
+                    <!-- سيتم تعبئتها ديناميكياً -->
+                </div>
+            </div>
+
+            <!-- أزرار التحكم (تحديد الموقع + الوضع الليلي) -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button 
+                    id="geoLocationBtn" 
+                    class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-2 text-sm font-medium"
+                    title="تحديد موقعي الحالي"
+                >
+                    <i data-lucide="map-pin" class="w-5 h-5 text-blue-500"></i>
+                    <span class="hidden md:inline">موقعي</span>
+                </button>
+
+                <button 
+                    id="themeToggleBtn" 
+                    class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+                    title="تبديل المظهر (ليلي / نهاري)"
+                >
+                    <i id="themeIconSun" data-lucide="sun" class="w-5 h-5 hidden text-amber-400"></i>
+                    <i id="themeIconMoon" data-lucide="moon" class="w-5 h-5 text-slate-700"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- صندوق التنبيهات والرسائل (بديل alert) -->
+    <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
+        
+        <!-- شريط المدن السريعة -->
+        <section aria-label="مدن مقترحة" class="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+            <span class="text-xs font-bold text-slate-400 dark:text-slate-500 shrink-0 ml-1">وصول سريع:</span>
+            <button onclick="selectQuickCity('غزة', 'فلسطين', 31.5017, 34.4668)" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 transition-colors shrink-0 shadow-sm">غزة</button>
+            <button onclick="selectQuickCity('القدس', 'فلسطين', 31.7683, 35.2137)" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 transition-colors shrink-0 shadow-sm">القدس</button>
+            <button onclick="selectQuickCity('الرياض', 'السعودية', 24.7136, 46.6753)" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 transition-colors shrink-0 shadow-sm">الرياض</button>
+            <button onclick="selectQuickCity('القاهرة', 'مصر', 30.0444, 31.2357)" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 transition-colors shrink-0 shadow-sm">القاهرة</button>
+            <button onclick="selectQuickCity('دبي', 'الإمارات', 25.2048, 55.2708)" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 transition-colors shrink-0 shadow-sm">دبي</button>
+            <button onclick="selectQuickCity('عمّان', 'الأردن', 31.9454, 35.9284)" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 transition-colors shrink-0 shadow-sm">عمّان</button>
+            <button onclick="selectQuickCity('لندن', 'المملكة المتحدة', 51.5074, -0.1278)" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 transition-colors shrink-0 shadow-sm">لندن</button>
+        </section>
+
+        <!-- مؤشر التحميل (Skeleton / Loader) -->
+        <div id="loadingState" class="hidden py-20 flex flex-col items-center justify-center text-center space-y-4">
+            <div class="w-14 h-14 border-4 border-blue-500/30 border-t-blue-600 rounded-full animate-spin"></div>
+            <p class="text-slate-500 dark:text-slate-400 font-medium animate-pulse">جاري جلب أحدث بيانات الطقس...</p>
+        </div>
+
+        <!-- حاوية بيانات الطقس -->
+        <div id="weatherContent" class="space-y-6 sm:space-y-8 transition-opacity duration-300">
+            
+            <!-- البطاقة الرئيسية: الطقس الحالي + التفاصيل السريعة -->
+            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- بطاقة الطقس الحالي -->
+                <div id="currentWeatherCard" class="lg:col-span-2 rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-blue-600 via-blue-500 to-sky-400 dark:from-slate-900 dark:via-blue-950 dark:to-slate-900 text-white shadow-xl shadow-blue-500/15 dark:shadow-none border border-white/10 relative overflow-hidden flex flex-col justify-between min-h-[260px]">
+                    <!-- عناصر زخرفية خلفية -->
+                    <div class="absolute -left-16 -top-16 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+                    <div class="absolute -right-10 -bottom-20 w-56 h-56 bg-sky-300/20 dark:bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+                    <!-- رأس البطاقة: المدينة والتاريخ -->
+                    <div class="relative z-10 flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="navigation" class="w-5 h-5 text-sky-200"></i>
+                                <h2 id="cityName" class="text-2xl sm:text-4xl font-extrabold tracking-tight">غزة</h2>
+                            </div>
+                            <p id="countryName" class="text-blue-100 dark:text-slate-400 text-sm sm:text-base mt-1">فلسطين</p>
+                        </div>
+                        <div class="text-left bg-white/15 dark:bg-slate-800/60 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/15">
+                            <p id="currentDate" class="text-xs sm:text-sm font-bold">السبت، 28 نوفمبر</p>
+                            <p id="lastUpdated" class="text-[11px] text-blue-100 dark:text-slate-400 mt-0.5">تحديث مباشر</p>
+                        </div>
+                    </div>
+
+                    <!-- وسط البطاقة: درجة الحرارة والأيقونة -->
+                    <div class="relative z-10 flex flex-wrap items-center justify-between gap-6 my-6">
+                        <div class="flex items-center gap-4 sm:gap-6">
+                            <div id="currentWeatherIcon" class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white/20 dark:bg-slate-800/80 backdrop-blur-md flex items-center justify-center shadow-inner border border-white/20">
+                                <!-- الأيقونة تضاف برمجياً -->
+                            </div>
+                            <div>
+                                <div class="flex items-start">
+                                    <span id="currentTemp" class="text-6xl sm:text-7xl font-extrabold tracking-tighter">--</span>
+                                    <span class="text-2xl sm:text-3xl font-bold mt-2 mr-1">°م</span>
+                                </div>
+                                <p id="weatherDescription" class="text-lg sm:text-xl font-medium text-blue-50 dark:text-slate-200 mt-1">جاري التحميل...</p>
+                            </div>
+                        </div>
+
+                        <!-- ملخص الحرارة العظمى والصغرى والشعور الفعلي -->
+                        <div class="flex sm:flex-col gap-3 sm:gap-2 bg-black/10 dark:bg-slate-800/50 backdrop-blur-sm p-4 rounded-2xl border border-white/10 w-full sm:w-auto justify-around">
+                            <div class="flex items-center gap-2 text-sm">
+                                <span class="text-blue-100 dark:text-slate-400">الشعور الفعلي:</span>
+                                <span id="apparentTemp" class="font-bold text-base">--°</span>
+                            </div>
+                            <div class="h-4 w-[1px] bg-white/20 sm:hidden"></div>
+                            <div class="flex items-center gap-3 text-sm">
+                                <span class="flex items-center gap-1 font-bold text-amber-200">
+                                    <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                                    <span id="todayMaxTemp">--°</span>
+                                </span>
+                                <span class="flex items-center gap-1 font-bold text-sky-200">
+                                    <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                                    <span id="todayMinTemp">--°</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- شبكة مؤشرات الطقس التفصيلية (4 بطاقات مصغرة) -->
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- الرطوبة -->
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between hover:border-blue-400/50 transition-colors">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-slate-500 dark:text-slate-400">الرطوبة</span>
+                            <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                                <i data-lucide="droplets" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <span id="humidityValue" class="text-2xl sm:text-3xl font-extrabold">--%</span>
+                            <p id="humidityDesc" class="text-xs text-slate-400 mt-1">معتدلة</p>
+                        </div>
+                    </div>
+
+                    <!-- سرعة الرياح -->
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between hover:border-blue-400/50 transition-colors">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-slate-500 dark:text-slate-400">الرياح</span>
+                            <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                                <i data-lucide="wind" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <div class="flex items-baseline gap-1">
+                                <span id="windSpeedValue" class="text-2xl sm:text-3xl font-extrabold">--</span>
+                                <span class="text-xs text-slate-500">كم/س</span>
+                            </div>
+                            <p id="windDirDesc" class="text-xs text-slate-400 mt-1">الاتجاه: --</p>
+                        </div>
+                    </div>
+
+                    <!-- مؤشر الأشعة فوق البنفسجية UV -->
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between hover:border-blue-400/50 transition-colors">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-slate-500 dark:text-slate-400">الأشعة UV</span>
+                            <div class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center">
+                                <i data-lucide="sun-medium" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <span id="uvIndexValue" class="text-2xl sm:text-3xl font-extrabold">--</span>
+                            <p id="uvDesc" class="text-xs text-slate-400 mt-1">منخفضة</p>
+                        </div>
+                    </div>
+
+                    <!-- الضغط الجوي -->
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between hover:border-blue-400/50 transition-colors">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-slate-500 dark:text-slate-400">الضغط الجوي</span>
+                            <div class="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                                <i data-lucide="gauge" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <div class="flex items-baseline gap-1">
+                                <span id="pressureValue" class="text-2xl sm:text-3xl font-extrabold">--</span>
+                                <span class="text-xs text-slate-500">hPa</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">مستقر</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- قسم التحكم في التوقعات والفترات الزمنية -->
+            <section class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+                
+                <!-- شريط الأدوات: التبديل بين (أيام / ساعات) + التحكم بعدد الأيام -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-bold flex items-center gap-2">
+                            <i data-lucide="calendar-days" class="w-5 h-5 text-blue-500"></i>
+                            <span>توقعات الطقس التفصيلية</span>
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">تحكم في طريقة العرض وعدد الأيام المطلوبة</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <!-- التبديل بين العرض اليومي والساعي -->
+                        <div class="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl flex items-center">
+                            <button 
+                                id="tabDaily" 
+                                onclick="switchForecastMode('daily')"
+                                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm transition-all"
+                            >
+                                توقعات الأيام
+                            </button>
+                            <button 
+                                id="tabHourly" 
+                                onclick="switchForecastMode('hourly')"
+                                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all"
+                            >
+                                توقعات الساعات
+                            </button>
+                        </div>
+
+                        <!-- التحكم في عدد الأيام (يظهر في وضع الأيام) -->
+                        <div id="daysControlGroup" class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
+                            <span class="text-xs text-slate-500 dark:text-slate-400 px-2 font-medium">المدة:</span>
+                            <button onclick="setForecastDays(3)" data-days="3" class="day-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 dark:text-slate-300">3 أيام</button>
+                            <button onclick="setForecastDays(7)" data-days="7" class="day-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-blue-600 text-white shadow-sm">7 أيام</button>
+                            <button onclick="setForecastDays(14)" data-days="14" class="day-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 dark:text-slate-300">14 يوماً</button>
+                        </div>
+
+                        <!-- التحكم في فترة الساعات (يظهر في وضع الساعات) -->
+                        <div id="hoursControlGroup" class="hidden flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
+                            <span class="text-xs text-slate-500 dark:text-slate-400 px-2 font-medium">الفترة:</span>
+                            <button onclick="setForecastHours(12)" data-hours="12" class="hour-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 dark:text-slate-300">12 ساعة</button>
+                            <button onclick="setForecastHours(24)" data-hours="24" class="hour-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-blue-600 text-white shadow-sm">24 ساعة</button>
+                            <button onclick="setForecastHours(48)" data-hours="48" class="hour-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 dark:text-slate-300">48 ساعة</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- حاوية عرض التوقعات اليومية -->
+                <div id="dailyForecastContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <!-- يتم تعبئة البطاقات اليومية هنا -->
+                </div>
+
+                <!-- حاوية عرض التوقعات الساعية -->
+                <div id="hourlyForecastContainer" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                    <!-- يتم تعبئة البطاقات الساعية هنا -->
+                </div>
+
+            </section>
+
+            <!-- شريط الشروق والغروب الإضافي -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-500 flex items-center justify-center">
+                            <i data-lucide="sunrise" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">وقت الشروق اليوم</p>
+                            <p id="sunriseTime" class="text-xl font-extrabold mt-0.5">--:--</p>
+                        </div>
+                    </div>
+                    <span class="text-xs px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 font-medium">صباحاً</span>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-950/70 text-indigo-500 flex items-center justify-center">
+                            <i data-lucide="sunset" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">وقت الغروب اليوم</p>
+                            <p id="sunsetTime" class="text-xl font-extrabold mt-0.5">--:--</p>
+                        </div>
+                    </div>
+                    <span class="text-xs px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-medium">مساءً</span>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- التذييل -->
+    <footer class="border-t border-slate-200/80 dark:border-slate-800/80 py-6 mt-12 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <p>البيانات مقدمة عبر واجهة <span class="font-bold text-blue-600 dark:text-blue-400">Open-Meteo API</span> المجانية والمفتوحة</p>
+            <p>تم التصميم وفق أحدث معايير تجربة المستخدم (UX)</p>
+        </div>
+    </footer>
+
+    <!-- المنطق البرمجي للتطبيق -->
+    <script>
+        // ==========================================
+        // 1. إدارة الحالة العامة للتطبيق (App State)
+        // ==========================================
+        const state = {
+            city: 'غزة',
+            country: 'فلسطين',
+            lat: 31.5017,
+            lon: 34.4668,
+            forecastMode: 'daily', // 'daily' | 'hourly'
+            selectedDays: 7,       // 3, 7, 14
+            selectedHours: 24,     // 12, 24, 48
+            weatherData: null,
+            isDark: false
+        };
+
+        // ==========================================
+        // 2. قاموس أكواد الطقس (WMO Weather Codes)
+        // ==========================================
+        function getWeatherInfo(code, isDay = 1) {
+            const codes = {
+                0: { desc: 'سماء صافية', icon: isDay ? 'sun' : 'moon', color: isDay ? 'text-amber-400' : 'text-indigo-300' },
+                1: { desc: 'صافٍ غالباً', icon: isDay ? 'sun' : 'moon', color: isDay ? 'text-amber-400' : 'text-indigo-300' },
+                2: { desc: 'غائم جزئياً', icon: isDay ? 'cloud-sun' : 'cloud-moon', color: 'text-sky-300' },
+                3: { desc: 'غائم كلياً', icon: 'cloud', color: 'text-slate-400' },
+                45: { desc: 'ضباب', icon: 'cloud-fog', color: 'text-slate-400' },
+                48: { desc: 'ضباب متجمد', icon: 'cloud-fog', color: 'text-slate-300' },
+                51: { desc: 'رذاذ خفيف', icon: 'cloud-drizzle', color: 'text-sky-400' },
+                53: { desc: 'رذاذ متوسط', icon: 'cloud-drizzle', color: 'text-sky-500' },
+                55: { desc: 'رذاذ كثيف', icon: 'cloud-drizzle', color: 'text-blue-500' },
+                61: { desc: 'أمطار خفيفة', icon: 'cloud-rain', color: 'text-blue-400' },
+                63: { desc: 'أمطار متوسطة', icon: 'cloud-rain', color: 'text-blue-500' },
+                65: { desc: 'أمطار غزيرة', icon: 'cloud-rain-wind', color: 'text-blue-600' },
+                71: { desc: 'تساقط ثلوج خفيف', icon: 'snowflake', color: 'text-cyan-300' },
+                73: { desc: 'تساقط ثلوج متوسط', icon: 'snowflake', color: 'text-cyan-400' },
+                75: { desc: 'تساقط ثلوج كثيف', icon: 'snowflake', color: 'text-cyan-500' },
+                80: { desc: 'زخات مطر خفيفة', icon: 'cloud-sun-rain', color: 'text-blue-400' },
+                81: { desc: 'زخات مطر متوسطة', icon: 'cloud-rain', color: 'text-blue-500' },
+                82: { desc: 'زخات مطر عنيفة', icon: 'cloud-rain-wind', color: 'text-indigo-500' },
+                95: { desc: 'عواصف رعدية', icon: 'cloud-lightning', color: 'text-amber-500' },
+                96: { desc: 'عواصف رعدية مع بَرَد', icon: 'cloud-hail', color: 'text-purple-500' },
+                99: { desc: 'عواصف رعدية شديدة', icon: 'cloud-lightning', color: 'text-red-500' }
+            };
+            return codes[code] || { desc: 'طقس متقلب', icon: 'cloud', color: 'text-slate-400' };
+        }
+
+        // تحويل درجة اتجاه الرياح إلى نص عربي
+        function getWindDirection(deg) {
+            const directions = ['شمالية', 'شمالية شرقية', 'شرقية', 'جنوبية شرقية', 'جنوبية', 'جنوبية غربية', 'غربية', 'شمالية غربية'];
+            const index = Math.round(deg / 45) % 8;
+            return directions[index];
+        }
+
+        // ==========================================
+        // 3. نظام الإشعارات الذكي (Toast Notification)
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                info: 'bg-slate-800 text-white dark:bg-slate-700',
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white'
+            };
+
+            toast.className = `${colors[type]} px-4 py-3 rounded-2xl shadow-lg text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-4 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `
+                <i data-lucide="${type === 'error' ? 'alert-circle' : type === 'success' ? 'check-circle' : 'info'}" class="w-4 h-4 shrink-0"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            // تفعيل حركة الظهور
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            });
+
+            // إزالة الإشعار بعد 3.5 ثوانٍ
+            setTimeout(() => {
+                toast.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // ==========================================
+        // 4. إدارة المظهر (Light / Dark Mode)
+        // ==========================================
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        const themeIconSun = document.getElementById('themeIconSun');
+        const themeIconMoon = document.getElementById('themeIconMoon');
+
+        function initTheme() {
+            // الوضع الافتراضي هو Light Mode كما هو مطلوب، إلا إذا اختار المستخدم غير ذلك
+            const savedTheme = localStorage.getItem('weather_theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+                state.isDark = true;
+                themeIconSun.classList.remove('hidden');
+                themeIconMoon.classList.add('hidden');
+            } else {
+                document.documentElement.classList.remove('dark');
+                state.isDark = false;
+                themeIconSun.classList.add('hidden');
+                themeIconMoon.classList.remove('hidden');
+            }
+        }
+
+        themeToggleBtn.addEventListener('click', () => {
+            state.isDark = !state.isDark;
+            if (state.isDark) {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('weather_theme', 'dark');
+                themeIconSun.classList.remove('hidden');
+                themeIconMoon.classList.add('hidden');
+            } else {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('weather_theme', 'light');
+                themeIconSun.classList.add('hidden');
+                themeIconMoon.classList.remove('hidden');
+            }
+        });
+
+        // ==========================================
+        // 5. البحث عن المدن والدول (Geocoding API)
+        // ==========================================
+        const searchInput = document.getElementById('searchInput');
+        const searchResults = document.getElementById('searchResults');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        let searchTimeout = null;
+
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.trim();
+            clearSearchBtn.classList.toggle('hidden', query.length === 0);
+
+            clearTimeout(searchTimeout);
+            if (query.length < 2) {
+                searchResults.classList.add('hidden');
+                return;
+            }
+
+            searchTimeout = setTimeout(() => fetchCities(query), 350);
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            searchResults.classList.add('hidden');
+            searchInput.focus();
+        });
+
+        // إغلاق القائمة عند النقر خارجها
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                searchResults.classList.add('hidden');
+            }
+        });
+
+        async function fetchCities(query) {
+            try {
+                // جلب النتائج باللغة العربية أولاً
+                const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=ar&format=json`;
+                const response = await fetch(url);
+                const data = await response.json();
+
+                renderSearchResults(data.results || []);
+            } catch (error) {
+                console.error('Geocoding error:', error);
+            }
+        }
+
+        function renderSearchResults(results) {
+            if (results.length === 0) {
+                searchResults.innerHTML = `
+                    <div class="p-4 text-center text-sm text-slate-500 dark:text-slate-400">
+                        لم يتم العثور على نتائج مطابقة
+                    </div>
+                `;
+                searchResults.classList.remove('hidden');
+                return;
+            }
+
+            searchResults.innerHTML = results.map(place => {
+                const region = place.admin1 ? `${place.admin1}، ` : '';
+                const country = place.country || '';
+                return `
+                    <button 
+                        onclick="selectCity('${place.name.replace(/'/g, "\\'")}', '${country.replace(/'/g, "\\'")}', ${place.latitude}, ${place.longitude})"
+                        class="w-full text-right px-4 py-3 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/60 last:border-none transition-colors"
+                    >
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-blue-500 shrink-0"></i>
+                            <div>
+                                <p class="text-sm font-bold text-slate-800 dark:text-slate-100">${place.name}</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">${region}${country}</p>
+                            </div>
+                        </div>
+                        <span class="text-[11px] text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">اختر</span>
+                    </button>
+                `;
+            }).join('');
+
+            lucide.createIcons({ root: searchResults });
+            searchResults.classList.remove('hidden');
+        }
+
+        function selectCity(name, country, lat, lon) {
+            state.city = name;
+            state.country = country;
+            state.lat = lat;
+            state.lon = lon;
+
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            searchResults.classList.add('hidden');
+
+            fetchWeatherData();
+        }
+
+        function selectQuickCity(name, country, lat, lon) {
+            selectCity(name, country, lat, lon);
+            showToast(`تم عرض طقس ${name}`, 'info');
+        }
+
+        // تحديد الموقع الجغرافي للمستخدم (Geolocation)
+        document.getElementById('geoLocationBtn').addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                showToast('متصفحك لا يدعم تحديد الموقع الجغرافي', 'error');
+                return;
+            }
+
+            showToast('جاري تحديد موقعك الحالي...', 'info');
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const { latitude, longitude } = position.coords;
+                    state.lat = latitude;
+                    state.lon = longitude;
+                    state.city = 'موقعك الحالي';
+                    state.country = `${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°`;
+
+                    // محاولة جلب اسم المدينة عبر Reverse Geocoding مجاني
+                    try {
+                        const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=ar`);
+                        const locData = await res.json();
+                        if (locData.city || locData.locality) {
+                            state.city = locData.city || locData.locality;
+                            state.country = locData.countryName || '';
+                        }
+                    } catch (e) { /* تجاهل الخطأ والاعتماد على الإحداثيات */ }
+
+                    fetchWeatherData();
+                    showToast('تم تحديث الطقس حسب موقعك', 'success');
+                },
+                () => {
+                    showToast('تعذر الوصول إلى موقعك. يرجى تفعيل أذونات الموقع.', 'error');
+                }
+            );
+        });
+
+        // ==========================================
+        // 6. جلب بيانات الطقس (Open-Meteo Weather API)
+        // ==========================================
+        async function fetchWeatherData() {
+            const loadingEl = document.getElementById('loadingState');
+            const contentEl = document.getElementById('weatherContent');
+
+            loadingEl.classList.remove('hidden');
+            contentEl.classList.add('opacity-40', 'pointer-events-none');
+
+            try {
+                // نطلب 14 يوماً دائماً لكي يتمكن المستخدم من التبديل بين 3، 7، 14 يوماً فوراً دون إعادة التحميل
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${state.lat}&longitude=${state.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&timezone=auto&forecast_days=14`;
+
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('فشل الاتصال بخادم الطقس');
+
+                const data = await response.json();
+                state.weatherData = data;
+
+                renderAllWeatherUI();
+            } catch (error) {
+                console.error('Weather fetch error:', error);
+                showToast('حدث خطأ أثناء جلب بيانات الطقس. حاول مرة أخرى.', 'error');
+            } finally {
+                loadingEl.classList.add('hidden');
+                contentEl.classList.remove('opacity-40', 'pointer-events-none');
+            }
+        }
+
+        // ==========================================
+        // 7. تحديث واجهة المستخدم بالبيانات
+        // ==========================================
+        function renderAllWeatherUI() {
+            const data = state.weatherData;
+            if (!data) return;
+
+            const current = data.current;
+            const daily = data.daily;
+
+            // تحديث العنوان والتاريخ
+            document.getElementById('cityName').textContent = state.city;
+            document.getElementById('countryName').textContent = state.country;
+
+            const now = new Date();
+            const dateOptions = { weekday: 'long', day: 'numeric', month: 'long' };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('ar-EG', dateOptions);
+            document.getElementById('lastUpdated').textContent = `الساعة ${now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`;
+
+            // تحديث الطقس الحالي
+            const weatherInfo = getWeatherInfo(current.weather_code, current.is_day);
+            document.getElementById('currentTemp').textContent = Math.round(current.temperature_2m);
+            document.getElementById('weatherDescription').textContent = weatherInfo.desc;
+            document.getElementById('apparentTemp').textContent = `${Math.round(current.apparent_temperature)}°`;
+            document.getElementById('todayMaxTemp').textContent = `${Math.round(daily.temperature_2m_max[0])}°`;
+            document.getElementById('todayMinTemp').textContent = `${Math.round(daily.temperature_2m_min[0])}°`;
+
+            // أيقونة الطقس الحالية
+            const iconContainer = document.getElementById('currentWeatherIcon');
+            iconContainer.innerHTML = `<i data-lucide="${weatherInfo.icon}" class="w-12 h-12 sm:w-14 sm:h-14 ${weatherInfo.color}"></i>`;
+
+            // المؤشرات التفصيلية
+            const humidity = current.relative_humidity_2m;
+            document.getElementById('humidityValue').textContent = `${humidity}%`;
+            document.getElementById('humidityDesc').textContent = humidity > 70 ? 'رطوبة عالية' : humidity < 30 ? 'جاف' : 'معتدلة ومريحة';
+
+            document.getElementById('windSpeedValue').textContent = Math.round(current.wind_speed_10m);
+            document.getElementById('windDirDesc').textContent = `الاتجاه: ${getWindDirection(current.wind_direction_10m)}`;
+
+            const uvMax = daily.uv_index_max[0] || 0;
+            document.getElementById('uvIndexValue').textContent = uvMax.toFixed(1);
+            document.getElementById('uvDesc').textContent = uvMax >= 8 ? 'عالية جداً' : uvMax >= 6 ? 'عالية' : uvMax >= 3 ? 'متوسطة' : 'منخفضة وآمنة';
+
+            document.getElementById('pressureValue').textContent = Math.round(current.surface_pressure);
+
+            // الشروق والغروب
+            if (daily.sunrise && daily.sunrise[0]) {
+                const sunrise = new Date(daily.sunrise[0]);
+                document.getElementById('sunriseTime').textContent = sunrise.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            }
+            if (daily.sunset && daily.sunset[0]) {
+                const sunset = new Date(daily.sunset[0]);
+                document.getElementById('sunsetTime').textContent = sunset.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            }
+
+            // رسم التوقعات اليومية والساعية
+            renderDailyForecast();
+            renderHourlyForecast();
+
+            // تفعيل جميع الأيقونات الجديدة
+            lucide.createIcons();
+        }
+
+        // رسم بطاقات التوقعات اليومية (3 / 7 / 14 يوماً)
+        function renderDailyForecast() {
+            const daily = state.weatherData.daily;
+            const container = document.getElementById('dailyForecastContainer');
+            const count = Math.min(state.selectedDays, daily.time.length);
+
+            let html = '';
+            for (let i = 0; i < count; i++) {
+                const dateObj = new Date(daily.time[i]);
+                const dayName = i === 0 ? 'اليوم' : i === 1 ? 'غداً' : dateObj.toLocaleDateString('ar-EG', { weekday: 'long' });
+                const shortDate = dateObj.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+                
+                const info = getWeatherInfo(daily.weather_code[i], 1);
+                const maxT = Math.round(daily.temperature_2m_max[i]);
+                const minT = Math.round(daily.temperature_2m_min[i]);
+                const rainProb = daily.precipitation_probability_max[i] || 0;
+
+                html += `
+                    <div class="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 transition-all flex flex-col justify-between gap-3 ${i === 0 ? 'ring-2 ring-blue-500/30 bg-blue-50/30 dark:bg-blue-950/20' : ''}">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-bold text-base text-slate-800 dark:text-slate-100">${dayName}</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">${shortDate}</p>
+                            </div>
+                            <div class="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center">
+                                <i data-lucide="${info.icon}" class="w-6 h-6 ${info.color}"></i>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-200/50 dark:border-slate-700/50">
+                            <span class="text-xs font-medium text-slate-600 dark:text-slate-300 truncate max-w-[110px]" title="${info.desc}">${info.desc}</span>
+                            
+                            <div class="flex items-center gap-2">
+                                ${rainProb > 15 ? `
+                                    <span class="flex items-center gap-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-100/70 dark:bg-blue-950 px-1.5 py-0.5 rounded-md">
+                                        <i data-lucide="droplet" class="w-3 h-3"></i>${rainProb}%
+                                    </span>
+                                ` : ''}
+                                <div class="flex items-center gap-1.5 text-sm font-extrabold">
+                                    <span class="text-slate-800 dark:text-white">${maxT}°</span>
+                                    <span class="text-slate-400 font-medium">${minT}°</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+            lucide.createIcons({ root: container });
+        }
+
+        // رسم بطاقات التوقعات الساعية (12 / 24 / 48 ساعة)
+        function renderHourlyForecast() {
+            const hourly = state.weatherData.hourly;
+            const container = document.getElementById('hourlyForecastContainer');
+            
+            // إيجاد مؤشر الساعة الحالية
+            const nowISO = new Date().toISOString().slice(0, 13);
+            let startIndex = hourly.time.findIndex(t => t.startsWith(nowISO));
+            if (startIndex === -1) startIndex = 0;
+
+            const endIndex = Math.min(startIndex + state.selectedHours, hourly.time.length);
+
+            let html = '';
+            for (let i = startIndex; i < endIndex; i++) {
+                const dateObj = new Date(hourly.time[i]);
+                const timeStr = i === startIndex ? 'الآن' : dateObj.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+                const dayLabel = dateObj.toLocaleDateString('ar-EG', { weekday: 'short' });
+                
+                const info = getWeatherInfo(hourly.weather_code[i], hourly.is_day[i]);
+                const temp = Math.round(hourly.temperature_2m[i]);
+                const rainProb = hourly.precipitation_probability[i] || 0;
+
+                html += `
+                    <div class="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-800 flex flex-col items-center text-center gap-2 hover:border-blue-400 transition-colors ${i === startIndex ? 'ring-2 ring-blue-500/40 bg-blue-50/40 dark:bg-blue-950/30' : ''}">
+                        <span class="text-[11px] text-slate-400">${dayLabel}</span>
+                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200">${timeStr}</span>
+                        <div class="my-1">
+                            <i data-lucide="${info.icon}" class="w-7 h-7 ${info.color}"></i>
+                        </div>
+                        <span class="text-lg font-extrabold text-slate-800 dark:text-white">${temp}°</span>
+                        <div class="h-4 flex items-center justify-center">
+                            ${rainProb > 10 ? `
+                                <span class="text-[11px] font-bold text-blue-500 flex items-center gap-0.5">
+                                    <i data-lucide="droplet" class="w-3 h-3"></i>${rainProb}%
+                                </span>
+                            ` : `<span class="text-[11px] text-slate-400">${info.desc}</span>`}
+                        </div>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+            lucide.createIcons({ root: container });
+        }
+
+        // ==========================================
+        // 8. التحكم في أزرار الفترات والأيام
+        // ==========================================
+        function switchForecastMode(mode) {
+            state.forecastMode = mode;
+            
+            const tabDaily = document.getElementById('tabDaily');
+            const tabHourly = document.getElementById('tabHourly');
+            const daysGroup = document.getElementById('daysControlGroup');
+            const hoursGroup = document.getElementById('hoursControlGroup');
+            const dailyContainer = document.getElementById('dailyForecastContainer');
+            const hourlyContainer = document.getElementById('hourlyForecastContainer');
+
+            if (mode === 'daily') {
+                tabDaily.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm transition-all';
+                tabHourly.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all';
+                
+                daysGroup.classList.remove('hidden');
+                hoursGroup.classList.add('hidden');
+                dailyContainer.classList.remove('hidden');
+                hourlyContainer.classList.add('hidden');
+            } else {
+                tabHourly.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm transition-all';
+                tabDaily.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all';
+                
+                hoursGroup.classList.remove('hidden');
+                daysGroup.classList.add('hidden');
+                hourlyContainer.classList.remove('hidden');
+                dailyContainer.classList.add('hidden');
+            }
+        }
+
+        function setForecastDays(days) {
+            state.selectedDays = days;
+            document.querySelectorAll('.day-btn').forEach(btn => {
+                if (parseInt(btn.dataset.days) === days) {
+                    btn.className = 'day-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-blue-600 text-white shadow-sm';
+                } else {
+                    btn.className = 'day-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700';
+                }
+            });
+            renderDailyForecast();
+        }
+
+        function setForecastHours(hours) {
+            state.selectedHours = hours;
+            document.querySelectorAll('.hour-btn').forEach(btn => {
+                if (parseInt(btn.dataset.hours) === hours) {
+                    btn.className = 'hour-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-blue-600 text-white shadow-sm';
+                } else {
+                    btn.className = 'hour-btn px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700';
+                }
+            });
+            renderHourlyForecast();
+        }
+
+        // ==========================================
+        // 9. تشغيل التطبيق عند تحميل الصفحة
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            lucide.createIcons();
+            fetchWeatherData();
+        });
+    </script>
+</body>
+</html>
